@@ -121,6 +121,31 @@ try {
 }
 ```
 
+Cancel-all failures keep the parsed body, original text and response headers on
+`APIError`, including its existing subclasses. `status` keeps its legacy meaning
+(`InternalServerError.status` is 500); `httpStatus` holds the actual HTTP response
+status, such as 502, 503 or 504. Without an HTTP response, `httpStatus` is undefined.
+
+```typescript
+import { APIError } from 'polymarket-us';
+
+try {
+  await client.orders.cancelAll();
+} catch (error) {
+  if (error instanceof APIError) {
+    if (error.body && typeof error.body === 'object' && 'failedOrderIds' in error.body) {
+      console.error(error.body.failedOrderIds);
+    }
+    console.error(error.httpStatus, error.headers?.get('Retry-After'));
+  }
+}
+```
+
+Inspect `body.details` for the `orders` ErrorInfo reason. Reconcile
+`CANCEL_OUTCOME_UNKNOWN` orders before retrying; HTTP 429 alone does not prove
+that no cancels applied. `rawBody` also preserves non-JSON responses. Network
+errors have no response body or headers.
+
 ## Configuration
 
 ```typescript

@@ -23,6 +23,7 @@ describe('Error Classes', () => {
     expect(error).toBeInstanceOf(PolymarketUSError);
     expect(error).toBeInstanceOf(APIError);
     expect(error.status).toBe(400);
+    expect(error.httpStatus).toBeUndefined();
     expect(error.code).toBe('invalid_param');
     expect(error.message).toBe('bad request');
   });

@@ -56,6 +56,99 @@ describe('HTTP Error Handling', () => {
     });
   });
 
+  describe('Cancel-all failure details', () => {
+    test.each([
+      [429, RateLimitError, 'rate_limit_exceeded', 'CANCEL_REJECTED', 8],
+      [429, RateLimitError, 'rate_limit_exceeded', 'CANCEL_OUTCOME_UNKNOWN', 8],
+      [
+        503,
+        InternalServerError,
+        'internal_server_error',
+        'CANCEL_OUTCOME_UNKNOWN',
+        14,
+      ],
+      [
+        504,
+        InternalServerError,
+        'internal_server_error',
+        'CANCEL_OUTCOME_UNKNOWN',
+        4,
+      ],
+      [409, APIError, undefined, 'CANCEL_OUTCOME_UNKNOWN', 10],
+    ])('preserves the %s response and existing error class', async (status, ErrorType, code, reason, bodyCode) => {
+      const body = {
+        code: bodyCode,
+        message: 'Cancellation did not complete',
+        details: [
+          {
+            '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+            domain: 'orders',
+            reason,
+          },
+        ],
+        failedOrderIds: ['order-1', 'order-2'],
+      };
+      const rawBody = JSON.stringify(body);
+      const response = new Response(rawBody, {
+        status,
+        headers: {
+          'Retry-After': '30',
+          'RateLimit-Limit': '5',
+          'RateLimit-Remaining': '0',
+          'RateLimit-Reset': '5',
+        },
+      });
+      mockFetch.mockResolvedValueOnce(response);
+      const authenticated = new PolymarketUS({
+        keyId: 'test-key-id',
+        secretKey: 'nWGxne/9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A=',
+      });
+
+      const error = await authenticated.orders
+        .cancelAll()
+        .catch((failure: unknown) => failure);
+      expect(error).toBeInstanceOf(ErrorType);
+      expect(error).toBeInstanceOf(APIError);
+      const apiError = error as APIError;
+      expect(apiError.status).toBe(status >= 500 ? 500 : status);
+      expect(apiError.httpStatus).toBe(status);
+      expect(apiError.code).toBe(code);
+      expect(apiError.message).toBe(body.message);
+      expect(apiError.body).toEqual(body);
+      expect(apiError.rawBody).toBe(rawBody);
+      expect(apiError.headers?.get('retry-after')).toBe('30');
+      expect(apiError.headers?.get('ratelimit-limit')).toBe('5');
+      expect(apiError.headers?.get('RateLimit-Remaining')).toBe('0');
+      expect(apiError.headers?.get('RateLimit-Reset')).toBe('5');
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+      'upstream unavailable',
+      '<html>Bad Gateway</html>',
+      '',
+    ])('preserves non-JSON body %j and headers', async (rawBody) => {
+      const response = new Response(rawBody, {
+        status: 502,
+        statusText: 'Bad Gateway',
+        headers: { 'Retry-After': '15' },
+      });
+      mockFetch.mockResolvedValueOnce(response);
+
+      const error = await client.events
+        .list()
+        .catch((failure: unknown) => failure);
+      expect(error).toBeInstanceOf(InternalServerError);
+      const apiError = error as APIError;
+      expect(apiError.status).toBe(500);
+      expect(apiError.httpStatus).toBe(502);
+      expect(apiError.message).toBe(rawBody || 'Bad Gateway');
+      expect(apiError.rawBody).toBe(rawBody);
+      expect(apiError.body).toBeUndefined();
+      expect(apiError.headers?.get('Retry-After')).toBe('15');
+    });
+  });
+
   describe('Non-JSON error responses', () => {
     test('should handle plain text error response', async () => {
       mockFetch.mockResolvedValueOnce(
@@ -172,6 +265,7 @@ describe('HTTP Error Handling', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(APIError);
         expect((error as APIError).status).toBe(408);
+        expect((error as APIError).httpStatus).toBeUndefined();
       }
     });
 
