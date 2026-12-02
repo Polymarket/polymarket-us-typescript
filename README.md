@@ -122,7 +122,9 @@ try {
 ```
 
 Cancel-all failures keep the parsed body, original text and response headers on
-`APIError`, including its existing subclasses:
+`APIError`, including its existing subclasses. `status` keeps its legacy meaning
+(`InternalServerError.status` is 500); `httpStatus` holds the actual HTTP response
+status, such as 502, 503 or 504. Without an HTTP response, `httpStatus` is undefined.
 
 ```typescript
 import { APIError } from 'polymarket-us';
@@ -134,7 +136,7 @@ try {
     if (error.body && typeof error.body === 'object' && 'failedOrderIds' in error.body) {
       console.error(error.body.failedOrderIds);
     }
-    console.error(error.status, error.headers?.get('Retry-After'));
+    console.error(error.httpStatus, error.headers?.get('Retry-After'));
   }
 }
 ```

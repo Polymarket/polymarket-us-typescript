@@ -110,7 +110,8 @@ describe('HTTP Error Handling', () => {
       expect(error).toBeInstanceOf(ErrorType);
       expect(error).toBeInstanceOf(APIError);
       const apiError = error as APIError;
-      expect(apiError.status).toBe(status);
+      expect(apiError.status).toBe(status >= 500 ? 500 : status);
+      expect(apiError.httpStatus).toBe(status);
       expect(apiError.code).toBe(code);
       expect(apiError.message).toBe(body.message);
       expect(apiError.body).toEqual(body);
@@ -139,7 +140,8 @@ describe('HTTP Error Handling', () => {
         .catch((failure: unknown) => failure);
       expect(error).toBeInstanceOf(InternalServerError);
       const apiError = error as APIError;
-      expect(apiError.status).toBe(502);
+      expect(apiError.status).toBe(500);
+      expect(apiError.httpStatus).toBe(502);
       expect(apiError.message).toBe(rawBody || 'Bad Gateway');
       expect(apiError.rawBody).toBe(rawBody);
       expect(apiError.body).toBeUndefined();
@@ -263,6 +265,7 @@ describe('HTTP Error Handling', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(APIError);
         expect((error as APIError).status).toBe(408);
+        expect((error as APIError).httpStatus).toBeUndefined();
       }
     });
 

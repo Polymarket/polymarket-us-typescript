@@ -14,6 +14,7 @@ interface APIErrorResponse {
 
 export class APIError extends PolymarketUSError {
   readonly status: number;
+  readonly httpStatus?: number;
   readonly code?: string;
   readonly body?: unknown;
   readonly rawBody?: string;
@@ -27,7 +28,8 @@ export class APIError extends PolymarketUSError {
   ) {
     super(message);
     this.name = 'APIError';
-    this.status = response?.status ?? status;
+    this.status = status;
+    this.httpStatus = response?.status;
     this.code = code;
     this.body = response?.body;
     this.rawBody = response?.rawBody;
