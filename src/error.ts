@@ -5,49 +5,79 @@ export class PolymarketUSError extends Error {
   }
 }
 
+interface APIErrorResponse {
+  status: number;
+  body: unknown;
+  rawBody: string;
+  headers: Headers;
+}
+
 export class APIError extends PolymarketUSError {
   readonly status: number;
   readonly code?: string;
+  readonly body?: unknown;
+  readonly rawBody?: string;
+  readonly headers?: Headers;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    response?: APIErrorResponse,
+  ) {
     super(message);
     this.name = 'APIError';
-    this.status = status;
+    this.status = response?.status ?? status;
     this.code = code;
+    this.body = response?.body;
+    this.rawBody = response?.rawBody;
+    this.headers = response?.headers;
   }
 }
 
 export class AuthenticationError extends APIError {
-  constructor(message: string = 'Authentication failed') {
-    super(401, message, 'authentication_error');
+  constructor(
+    message: string = 'Authentication failed',
+    response?: APIErrorResponse,
+  ) {
+    super(401, message, 'authentication_error', response);
     this.name = 'AuthenticationError';
   }
 }
 
 export class BadRequestError extends APIError {
-  constructor(message: string = 'Bad request') {
-    super(400, message, 'bad_request');
+  constructor(message: string = 'Bad request', response?: APIErrorResponse) {
+    super(400, message, 'bad_request', response);
     this.name = 'BadRequestError';
   }
 }
 
 export class NotFoundError extends APIError {
-  constructor(message: string = 'Resource not found') {
-    super(404, message, 'not_found');
+  constructor(
+    message: string = 'Resource not found',
+    response?: APIErrorResponse,
+  ) {
+    super(404, message, 'not_found', response);
     this.name = 'NotFoundError';
   }
 }
 
 export class RateLimitError extends APIError {
-  constructor(message: string = 'Rate limit exceeded') {
-    super(429, message, 'rate_limit_exceeded');
+  constructor(
+    message: string = 'Rate limit exceeded',
+    response?: APIErrorResponse,
+  ) {
+    super(429, message, 'rate_limit_exceeded', response);
     this.name = 'RateLimitError';
   }
 }
 
 export class InternalServerError extends APIError {
-  constructor(message: string = 'Internal server error') {
-    super(500, message, 'internal_server_error');
+  constructor(
+    message: string = 'Internal server error',
+    response?: APIErrorResponse,
+  ) {
+    super(500, message, 'internal_server_error', response);
     this.name = 'InternalServerError';
   }
 }

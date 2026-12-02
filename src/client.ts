@@ -176,30 +176,39 @@ export class PolymarketUS {
 
   private async handleErrorResponse(response: Response): Promise<never> {
     const text = await response.text();
+    let body: unknown;
     let message: string;
     try {
       const data = JSON.parse(text);
+      body = data;
       message = data.message || data.error || response.statusText;
     } catch {
       message = text || response.statusText;
     }
 
+    const errorResponse = {
+      status: response.status,
+      body,
+      rawBody: text,
+      headers: response.headers,
+    };
+
     switch (response.status) {
       case 400:
-        throw new BadRequestError(message);
+        throw new BadRequestError(message, errorResponse);
       case 401:
-        throw new AuthenticationError(message);
+        throw new AuthenticationError(message, errorResponse);
       case 404:
-        throw new NotFoundError(message);
+        throw new NotFoundError(message, errorResponse);
       case 429:
-        throw new RateLimitError(message);
+        throw new RateLimitError(message, errorResponse);
       case 500:
       case 502:
       case 503:
       case 504:
-        throw new InternalServerError(message);
+        throw new InternalServerError(message, errorResponse);
       default:
-        throw new APIError(response.status, message);
+        throw new APIError(response.status, message, undefined, errorResponse);
     }
   }
 }

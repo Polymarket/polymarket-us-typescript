@@ -121,6 +121,29 @@ try {
 }
 ```
 
+Cancel-all failures keep the parsed body, original text and response headers on
+`APIError`, including its existing subclasses:
+
+```typescript
+import { APIError } from 'polymarket-us';
+
+try {
+  await client.orders.cancelAll();
+} catch (error) {
+  if (error instanceof APIError) {
+    if (error.body && typeof error.body === 'object' && 'failedOrderIds' in error.body) {
+      console.error(error.body.failedOrderIds);
+    }
+    console.error(error.status, error.headers?.get('Retry-After'));
+  }
+}
+```
+
+Inspect `body.details` for the `orders` ErrorInfo reason. Reconcile
+`CANCEL_OUTCOME_UNKNOWN` orders before retrying; HTTP 429 alone does not prove
+that no cancels applied. `rawBody` also preserves non-JSON responses. Network
+errors have no response body or headers.
+
 ## Configuration
 
 ```typescript
